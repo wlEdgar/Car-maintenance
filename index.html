@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="愛車維修">
+<title>愛車維修記錄</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  body{background:#0f1117;color:#e2e8f0;font-family:'Noto Sans TC','Hiragino Sans',system-ui,sans-serif;min-height:100vh;padding-bottom:60px}
+  input,select,textarea{font-family:inherit;color:#e2e8f0;background:#0f1117;border:1px solid #334155;border-radius:8px;outline:none;font-size:14px}
+  input:focus,select:focus,textarea:focus{border-color:#60a5fa}
+  button{font-family:inherit;cursor:pointer}
+  table{border-collapse:separate;border-spacing:0 5px;width:100%;font-size:13px}
+  th{padding:8px 12px;font-weight:600;font-size:12px;color:#64748b;text-align:left;white-space:nowrap;cursor:pointer;user-select:none}
+  td{padding:11px 12px;vertical-align:middle}
+  tr.data-row{background:#1e293b;transition:background 0.15s}
+  tr.data-row:hover{background:#263348}
+  .modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.72);display:flex;align-items:center;justify-content:center;z-index:100;padding:16px}
+  .modal-box{background:#1e293b;border-radius:18px;padding:28px 24px;width:100%;max-width:480px;max-height:90vh;overflow-y:auto;box-shadow:0 24px 60px rgba(0,0,0,0.6)}
+  .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .form-field label{display:block;font-size:12px;color:#64748b;margin-bottom:6px;font-weight:600}
+  .form-field input,.form-field select,.form-field textarea{width:100%;padding:9px 12px}
+  .form-field textarea{resize:vertical}
+  .span2{grid-column:1/-1}
+  .badge{display:inline-block;padding:2px 10px;border-radius:999px;font-size:12px;font-weight:600;color:#fff}
+  .btn-primary{border:none;border-radius:10px;padding:9px 18px;font-size:14px;font-weight:700;color:#fff}
+  .btn-secondary{background:#334155;color:#94a3b8;border:none;border-radius:8px;padding:10px 18px;font-size:14px}
+  .btn-icon{border:none;border-radius:6px;padding:5px 8px;font-size:13px;margin-right:4px}
+  .header{background:linear-gradient(135deg,#1e293b,#0f172a);border-bottom:1px solid #1e293b;padding:24px 24px 0;position:sticky;top:0;z-index:10}
+  .header-inner{max-width:960px;margin:0 auto}
+  .header-top{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:16px}
+  .header-title{display:flex;align-items:center;gap:10px}
+  .header-title h1{font-size:21px;font-weight:800;color:#f1f5f9}
+  .header-btns{display:flex;gap:8px}
+  .tabs{display:flex;gap:4px}
+  .tab{background:transparent;border:none;border-radius:10px 10px 0 0;padding:10px 18px;display:flex;align-items:center;gap:8px;border-top:2px solid transparent;transition:all 0.15s}
+  .tab.active{background:#0f1117}
+  .tab-label{font-size:13px;font-weight:700;text-align:left}
+  .tab-sub{font-size:11px;color:#475569}
+  .content{max-width:960px;margin:0 auto;padding:20px 16px}
+  .filter-bar{background:#1e293b;border-radius:14px;padding:16px;margin-bottom:20px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;border:1px solid #2d3748}
+  .filter-bar input{flex:1 1 180px;padding:8px 12px}
+  .filter-bar select{padding:7px 10px}
+  .filter-count{color:#475569;font-size:13px;margin-left:auto}
+  .empty{text-align:center;padding:60px 20px;color:#475569}
+  .empty .emoji{font-size:48px;margin-bottom:12px}
+  .table-wrap{overflow-x:auto}
+  @media(max-width:600px){
+    .header{padding:16px 16px 0}
+    .header-title h1{font-size:17px}
+    .btn-primary{padding:8px 12px;font-size:13px}
+    .tab{padding:8px 10px}
+    .tab-label{font-size:12px}
+    .content{padding:12px 10px}
+    .form-grid{grid-template-columns:1fr}
+    .span2{grid-column:1}
+    td,th{padding:8px 8px;font-size:12px}
+  }
+</style>
+</head>
+<body>
+
+<div id="app"></div>
+
+<script>
+// ── 資料定義 ──────────────────────────────────────────────
+const CARS = [
+  {id:"march", name:"Nissan New March", year:"2012", color:"#10b981", emoji:"🚗"},
+  {id:"tiida", name:"Nissan iTIIDA",    year:"2018", color:"#3b82f6", emoji:"🚙"},
+];
+
+const CATEGORIES = ["引擎室","傳動／煞車／轉向","電瓶","液面","車內功能","燈光","輪胎","電腦檢測","其他"];
+
+const PARTS_BY_CATEGORY = {
+  "引擎室":         ["引擎機油","機油濾芯","進氣濾芯","雨刷水","皮帶","水箱/冷凝器","冷卻風扇","水管/水箱蓋","燃油管路","轉向連桿","方向機防塵套","動力油管"],
+  "傳動／煞車／轉向":["側拉桿球接頭","避震器","排氣管","驅動軸/傳動軸","懸吊連桿螺絲","車輪軸承","引擎腳","煞車總泵","前碟盤","後碟盤(鼓)","束緊器","煞車油管/ABS線"],
+  "電瓶":           ["電瓶"],
+  "液面":           ["煞車油","動力轉向油","電瓶液面","副水箱液面"],
+  "車內功能":       ["儀表指示燈/蜂鳴器","煞車踏板/駐車煞車","排檔桿作動","油門踏板","行李箱開關","安全帶/扣座功能","中控鎖/後視鏡折收/電動窗","空調系統","冷氣濾芯","多媒體影音系統","開關類","車內燈泡","喇叭及方向盤"],
+  "燈光":           ["雨刷作動及雨刷片","頭燈/小燈/倒車燈","煞車燈/後霧燈","方向燈/其它燈"],
+  "輪胎":           ["胎面/胎壁/氣嘴/輪圈","前輪胎壓(左)","前輪胎壓(右)","後輪胎壓(左)","後輪胎壓(右)","備胎壓","前胎紋深(左)","前胎紋深(右)","後胎紋深(左)","後胎紋深(右)","前來令片(左)","前來令片(右)","後來令片(左)","後來令片(右)","調胎(含TPMS重置)"],
+  "電腦檢測":       ["引擎系統檢查","變速箱系統檢查","怠速空氣量學習","活化調校ECM項目"],
+  "其他":           [],
+};
+
+const STATUS_OPTIONS = [
+  {value:"OK",    label:"OK 正常", color:"#22c55e"},
+  {value:"NG",    label:"NG 異常", color:"#ef4444"},
+  {value:"已更換", label:"已更換",  color:"#3b82f6"},
+  {value:"待處理", label:"待處理",  color:"#f59e0b"},
+  {value:"觀察中", label:"觀察中",  color:"#a855f7"},
+];
+
+const STORAGE_KEY = "car-maintenance-v3";
+
+const TIIDA_SEED = [
+  {part:"引擎機油",               category:"引擎室",           status:"OK",     note:""},
+  {part:"機油濾芯",               category:"引擎室",           status:"OK",     note:"出廠數據 6M/5691"},
+  {part:"雨刷水",                 category:"引擎室",           status:"OK",     note:""},
+  {part:"皮帶",                   category:"引擎室",           status:"OK",     note:""},
+  {part:"水箱/冷凝器",            category:"引擎室",           status:"OK",     note:""},
+  {part:"冷卻風扇",               category:"引擎室",           status:"OK",     note:""},
+  {part:"水管/水箱蓋",            category:"引擎室",           status:"OK",     note:""},
+  {part:"燃油管路",               category:"引擎室",           status:"OK",     note:""},
+  {part:"轉向連桿",               category:"引擎室",           status:"OK",     note:""},
+  {part:"方向機防塵套",           category:"引擎室",           status:"OK",     note:""},
+  {part:"動力油管",               category:"引擎室",           status:"OK",     note:"無出廠結果（無此項目）"},
+  {part:"側拉桿球接頭",           category:"傳動／煞車／轉向", status:"OK",     note:""},
+  {part:"避震器",                 category:"傳動／煞車／轉向", status:"OK",     note:""},
+  {part:"排氣管",                 category:"傳動／煞車／轉向", status:"OK",     note:""},
+  {part:"驅動軸/傳動軸",         category:"傳動／煞車／轉向", status:"OK",     note:""},
+  {part:"懸吊連桿螺絲",          category:"傳動／煞車／轉向", status:"OK",     note:""},
+  {part:"車輪軸承",               category:"傳動／煞車／轉向", status:"OK",     note:""},
+  {part:"引擎腳",                 category:"傳動／煞車／轉向", status:"OK",     note:"出廠數據 3Y-1M/21085"},
+  {part:"煞車總泵",               category:"傳動／煞車／轉向", status:"OK",     note:""},
+  {part:"前碟盤",                 category:"傳動／煞車／轉向", status:"OK",     note:""},
+  {part:"後碟盤(鼓)",             category:"傳動／煞車／轉向", status:"待處理", note:"NG，客戶暫不處理"},
+  {part:"束緊器",                 category:"傳動／煞車／轉向", status:"OK",     note:""},
+  {part:"煞車油管/ABS線",        category:"傳動／煞車／轉向", status:"OK",     note:""},
+  {part:"電瓶",                   category:"電瓶",             status:"OK",     note:"電壓12.8V、CCA 390、良好。出廠數據 1Y-10M/12575"},
+  {part:"煞車油",                 category:"液面",             status:"OK",     note:""},
+  {part:"動力轉向油",             category:"液面",             status:"OK",     note:""},
+  {part:"電瓶液面",               category:"液面",             status:"OK",     note:""},
+  {part:"副水箱液面",             category:"液面",             status:"OK",     note:""},
+  {part:"儀表指示燈/蜂鳴器",     category:"車內功能",         status:"OK",     note:""},
+  {part:"煞車踏板/駐車煞車",     category:"車內功能",         status:"OK",     note:""},
+  {part:"排檔桿作動",             category:"車內功能",         status:"OK",     note:""},
+  {part:"油門踏板",               category:"車內功能",         status:"OK",     note:""},
+  {part:"行李箱開關",             category:"車內功能",         status:"OK",     note:""},
+  {part:"安全帶/扣座功能",       category:"車內功能",         status:"OK",     note:""},
+  {part:"中控鎖/後視鏡折收/電動窗",category:"車內功能",       status:"OK",     note:""},
+  {part:"空調系統",               category:"車內功能",         status:"OK",     note:"原廠測溫出風口溫度 AC 6.9°C"},
+  {part:"冷氣濾芯",               category:"車內功能",         status:"OK",     note:""},
+  {part:"多媒體影音系統",         category:"車內功能",         status:"OK",     note:""},
+  {part:"開關類",                 category:"車內功能",         status:"OK",     note:""},
+  {part:"車內燈泡",               category:"車內功能",         status:"OK",     note:""},
+  {part:"喇叭及方向盤",           category:"車內功能",         status:"OK",     note:""},
+  {part:"雨刷作動及雨刷片",      category:"燈光",             status:"待處理", note:"NG，客戶暫不處理。出廠數據 3Y-7M/28085"},
+  {part:"頭燈/小燈/倒車燈",      category:"燈光",             status:"OK",     note:""},
+  {part:"煞車燈/後霧燈",          category:"燈光",             status:"OK",     note:""},
+  {part:"方向燈/其它燈",          category:"燈光",             status:"OK",     note:""},
+  {part:"胎面/胎壁/氣嘴/輪圈",   category:"輪胎",             status:"OK",     note:""},
+  {part:"前輪胎壓(左)",           category:"輪胎",             status:"OK",     note:"36 psi。出廠數據 2Y-3M/13170"},
+  {part:"前輪胎壓(右)",           category:"輪胎",             status:"OK",     note:"36 psi。出廠數據 2Y-3M/13170"},
+  {part:"後輪胎壓(左)",           category:"輪胎",             status:"OK",     note:"36 psi。出廠數據 2Y-3M/13170"},
+  {part:"後輪胎壓(右)",           category:"輪胎",             status:"OK",     note:"36 psi。出廠數據 2Y-3M/13170"},
+  {part:"備胎壓",                 category:"輪胎",             status:"OK",     note:"60 psi。出廠數據 2Y-3M/13170"},
+  {part:"前胎紋深(左)",           category:"輪胎",             status:"OK",     note:"5.7 mm。出廠數據 2Y-3M/13170"},
+  {part:"前胎紋深(右)",           category:"輪胎",             status:"OK",     note:"5.7 mm。出廠數據 2Y-3M/13170"},
+  {part:"後胎紋深(左)",           category:"輪胎",             status:"OK",     note:"5.4 mm。出廠數據 2Y-3M/13170"},
+  {part:"後胎紋深(右)",           category:"輪胎",             status:"OK",     note:"5.4 mm。出廠數據 2Y-3M/13170"},
+  {part:"前來令片(左)",           category:"輪胎",             status:"OK",     note:"9.0 mm。出廠數據 1Y-5M/11072"},
+  {part:"前來令片(右)",           category:"輪胎",             status:"OK",     note:"9.0 mm。出廠數據 1Y-5M/11072"},
+  {part:"後來令片(左)",           category:"輪胎",             status:"OK",     note:"7.8 mm。出廠數據 1Y-5M/11072"},
+  {part:"後來令片(右)",           category:"輪胎",             status:"OK",     note:"7.8 mm。出廠數據 1Y-5M/11072"},
+  {part:"調胎(含TPMS重置)",      category:"輪胎",             status:"OK",     note:""},
+  {part:"引擎系統檢查",           category:"電腦檢測",         status:"OK",     note:""},
+  {part:"變速箱系統檢查",         category:"電腦檢測",         status:"OK",     note:""},
+  {part:"怠速空氣量學習",         category:"電腦檢測",         status:"OK",     note:""},
+  {part:"活化調校ECM項目",        category:"電腦檢測",         status:"OK",     note:""},
+].map((r,i)=>({...r,id:`tiida-init-${i}`,carId:"tiida",date:"2026-01-08",mileage:"52922",workshop:"裕唐汽車太平廠",cost:""}));
+
+const MARCH_SEED = [
+  {part:"引擎機油",               category:"引擎室",           status:"OK",     note:""},
+  {part:"機油濾芯",               category:"引擎室",           status:"OK",     note:"出廠數據 2Y-2M/22109"},
+  {part:"進氣濾芯",               category:"引擎室",           status:"OK",     note:""},
+  {part:"雨刷水",                 category:"引擎室",           status:"OK",     note:""},
+  {part:"皮帶",                   category:"引擎室",           status:"OK",     note:"出廠數據 3Y-1M/35594"},
+  {part:"水箱/冷凝器",            category:"引擎室",           status:"OK",     note:""},
+  {part:"冷卻風扇",               category:"引擎室",           status:"OK",     note:""},
+  {part:"水管/水箱蓋",            category:"引擎室",           status:"OK",     note:""},
+  {part:"燃油管路",               category:"引擎室",           status:"OK",     note:""},
+  {part:"轉向連桿",               category:"引擎室",           status:"OK",     note:""},
+  {part:"方向機防塵套",           category:"引擎室",           status:"OK",     note:""},
+  {part:"動力油管",               category:"引擎室",           status:"OK",     note:"無出廠結果（無此項目）"},
+  {part:"側拉桿球接頭",           category:"傳動／煞車／轉向", status:"OK",     note:""},
+  {part:"避震器",                 category:"傳動／煞車／轉向", status:"OK",     note:""},
+  {part:"排氣管",                 category:"傳動／煞車／轉向", status:"OK",     note:""},
+  {part:"驅動軸/傳動軸",         category:"傳動／煞車／轉向", status:"OK",     note:""},
+  {part:"懸吊連桿螺絲",          category:"傳動／煞車／轉向", status:"OK",     note:""},
+  {part:"車輪軸承",               category:"傳動／煞車／轉向", status:"OK",     note:""},
+  {part:"引擎腳",                 category:"傳動／煞車／轉向", status:"OK",     note:""},
+  {part:"煞車總泵",               category:"傳動／煞車／轉向", status:"OK",     note:""},
+  {part:"前碟盤",                 category:"傳動／煞車／轉向", status:"OK",     note:""},
+  {part:"後碟盤(鼓)",             category:"傳動／煞車／轉向", status:"OK",     note:""},
+  {part:"束緊器",                 category:"傳動／煞車／轉向", status:"OK",     note:""},
+  {part:"煞車油管/ABS線",        category:"傳動／煞車／轉向", status:"OK",     note:""},
+  {part:"電瓶",                   category:"電瓶",             status:"OK",     note:"電壓12.7V、CCA 410、良好。出廠數據 3Y-1M/35594"},
+  {part:"煞車油",                 category:"液面",             status:"OK",     note:""},
+  {part:"動力轉向油",             category:"液面",             status:"OK",     note:""},
+  {part:"電瓶液面",               category:"液面",             status:"OK",     note:""},
+  {part:"副水箱液面",             category:"液面",             status:"OK",     note:""},
+  {part:"儀表指示燈/蜂鳴器",     category:"車內功能",         status:"OK",     note:""},
+  {part:"煞車踏板/駐車煞車",     category:"車內功能",         status:"OK",     note:""},
+  {part:"排檔桿作動",             category:"車內功能",         status:"OK",     note:""},
+  {part:"油門踏板",               category:"車內功能",         status:"OK",     note:""},
+  {part:"行李箱開關",             category:"車內功能",         status:"OK",     note:""},
+  {part:"安全帶/扣座功能",       category:"車內功能",         status:"OK",     note:""},
+  {part:"中控鎖/後視鏡折收/電動窗",category:"車內功能",       status:"OK",     note:""},
+  {part:"空調系統",               category:"車內功能",         status:"OK",     note:"原廠測溫出風口溫度 AC 10°C"},
+  {part:"冷氣濾芯",               category:"車內功能",         status:"OK",     note:""},
+  {part:"多媒體影音系統",         category:"車內功能",         status:"OK",     note:""},
+  {part:"開關類",                 category:"車內功能",         status:"OK",     note:""},
+  {part:"車內燈泡",               category:"車內功能",         status:"OK",     note:""},
+  {part:"喇叭及方向盤",           category:"車內功能",         status:"OK",     note:""},
+  {part:"雨刷作動及雨刷片",      category:"燈光",             status:"觀察中", note:"無出廠結果（空白）。出廠數據 3Y-5M/41463"},
+  {part:"頭燈/小燈/倒車燈",      category:"燈光",             status:"OK",     note:""},
+  {part:"煞車燈/後霧燈",          category:"燈光",             status:"OK",     note:""},
+  {part:"方向燈/其它燈",          category:"燈光",             status:"OK",     note:""},
+  {part:"胎面/胎壁/氣嘴/輪圈",   category:"輪胎",             status:"OK",     note:""},
+  {part:"前輪胎壓(左)",           category:"輪胎",             status:"OK",     note:"36 psi。出廠數據 3Y-1M/35594"},
+  {part:"前輪胎壓(右)",           category:"輪胎",             status:"OK",     note:"36 psi。出廠數據 3Y-1M/35594"},
+  {part:"後輪胎壓(左)",           category:"輪胎",             status:"OK",     note:"36 psi。出廠數據 3Y-1M/35594"},
+  {part:"後輪胎壓(右)",           category:"輪胎",             status:"OK",     note:"36 psi。出廠數據 3Y-1M/35594"},
+  {part:"備胎壓",                 category:"輪胎",             status:"OK",     note:"60 psi。出廠數據 3Y-1M/35594"},
+  {part:"前胎紋深(左)",           category:"輪胎",             status:"OK",     note:"5.4 mm。出廠數據 3Y-1M/35594"},
+  {part:"前胎紋深(右)",           category:"輪胎",             status:"OK",     note:"5.4 mm。出廠數據 3Y-1M/35594"},
+  {part:"後胎紋深(左)",           category:"輪胎",             status:"OK",     note:"6.0 mm。出廠數據 3Y-1M/35594"},
+  {part:"後胎紋深(右)",           category:"輪胎",             status:"OK",     note:"6.0 mm。出廠數據 3Y-1M/35594"},
+  {part:"前來令片(左)",           category:"輪胎",             status:"OK",     note:"6.0 mm。出廠數據 3Y-10M/47978"},
+  {part:"前來令片(右)",           category:"輪胎",             status:"OK",     note:"6.0 mm。出廠數據 3Y-10M/47978"},
+  {part:"後來令片(左)",           category:"輪胎",             status:"觀察中", note:"3.5 mm，偏薄請注意。出廠數據 3Y-10M/47978"},
+  {part:"後來令片(右)",           category:"輪胎",             status:"觀察中", note:"3.5 mm，偏薄請注意。出廠數據 3Y-10M/47978"},
+  {part:"調胎(含TPMS重置)",      category:"輪胎",             status:"OK",     note:""},
+  {part:"引擎系統檢查",           category:"電腦檢測",         status:"OK",     note:""},
+  {part:"變速箱系統檢查",         category:"電腦檢測",         status:"OK",     note:""},
+  {part:"怠速空氣量學習",         category:"電腦檢測",         status:"OK",     note:""},
+  {part:"活化調校ECM項目",        category:"電腦檢測",         status:"OK",     note:"鑰匙電池電壓 KEY 3.22V"},
+  // 自行更換
+  {id:"march-extra-0",part:"進氣濾芯",category:"引擎室",  status:"已更換",date:"2026-05-06",mileage:"",workshop:"自行更換",cost:"85", note:""},
+  {id:"march-extra-1",part:"冷氣濾芯",category:"車內功能",status:"已更換",date:"2026-05-06",mileage:"",workshop:"自行更換",cost:"159",note:""},
+].map((r,i)=>({
+  id: r.id || `march-init-${i}`,
+  carId:"march",
+  date: r.date || "2025-10-09",
+  mileage: r.mileage !== undefined ? r.mileage : "167944",
+  workshop: r.workshop !== undefined ? r.workshop : "",
+  cost: r.cost || "",
+  ...r
+}));
+
+// ── localStorage 工具 ──────────────────────────────────────
+function loadData() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const d = JSON.parse(raw);
+      if (!d.tiida || d.tiida.length === 0) d.tiida = TIIDA_SEED;
+      if (!d.march || d.march.length === 0) d.march = MARCH_SEED;
+      return d;
+    }
+  } catch(e) {}
+  return {tiida: [...TIIDA_SEED], march: [...MARCH_SEED]};
+}
+
+function saveData(d) {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(d)); } catch(e) {}
+}
+
+// ── App State ──────────────────────────────────────────────
+const state = {
+  data: loadData(),
+  activeCar: "tiida",
+  filterCat: "全部",
+  filterStatus: "全部",
+  search: "",
+  sortField: "date",
+  sortDir: "desc",
+  showForm: false,
+  editId: null,
+  deleteId: null,
+  form: makeDefaultForm(),
+};
+
+function makeDefaultForm() {
+  return {date:today(), mileage:"", part:"", customPart:"", category:"引擎室", status:"已更換", workshop:"", cost:"", note:""};
+}
+
+function today() {
+  return new Date().toISOString().slice(0,10);
+}
+
+// ── Render ─────────────────────────────────────────────────
+function render() {
+  document.getElementById("app").innerHTML = buildApp();
+}
+
+function statusBadge(status) {
+  const s = STATUS_OPTIONS.find(o=>o.value===status) || STATUS_OPTIONS[0];
+  return `<span class="badge" style="background:${s.color}">${s.label}</span>`;
+}
+
+function buildApp() {
+  const car = CARS.find(c=>c.id===state.activeCar);
+  const records = state.data[state.activeCar] || [];
+  const allParts = Object.values(PARTS_BY_CATEGORY).flat();
+
+  let filtered = records
+    .filter(r => state.filterCat==="全部" || r.category===state.filterCat)
+    .filter(r => state.filterStatus==="全部" || r.status===state.filterStatus)
+    .filter(r => !state.search || (r.part||"").includes(state.search) || (r.note||"").includes(state.search) || (r.workshop||"").includes(state.search));
+
+  filtered.sort((a,b)=>{
+    let va=a[state.sortField]||"", vb=b[state.sortField]||"";
+    if(state.sortField==="mileage"||state.sortField==="cost"){va=parseFloat(va)||0;vb=parseFloat(vb)||0;}
+    return (va<vb?-1:va>vb?1:0)*(state.sortDir==="asc"?1:-1);
+  });
+
+  const arrow = f => state.sortField===f ? (state.sortDir==="asc"?"↑":"↓") : '<span style="opacity:0.3">↕</span>';
+
+  const tabs = CARS.map(c => {
+    const cnt = (state.data[c.id]||[]).length;
+    const active = state.activeCar===c.id;
+    return `<button class="tab${active?" active":""}" data-action="tab" data-car="${c.id}"
+      style="border-top-color:${active?c.color:"transparent"}">
+      <span style="font-size:18px">${c.emoji}</span>
+      <div>
+        <div class="tab-label" style="color:${active?c.color:"#64748b"}">${c.name}</div>
+        <div class="tab-sub">${c.year}・${cnt} 筆</div>
+      </div>
+    </button>`;
+  }).join("");
+
+  const tableRows = filtered.map(r => `
+    <tr class="data-row">
+      <td>${r.date||"—"}</td>
+      <td>${r.mileage?Number(r.mileage).toLocaleString():"—"}</td>
+      <td style="font-weight:600;color:#f1f5f9">${esc(r.part)}</td>
+      <td><span style="color:#94a3b8;font-size:12px">${r.category}</span></td>
+      <td>${statusBadge(r.status)}</td>
+      <td>${esc(r.workshop)||"—"}</td>
+      <td>${r.cost?"$"+Number(r.cost).toLocaleString():"—"}</td>
+      <td style="max-width:180px;color:#94a3b8;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(r.note)||"—"}</td>
+      <td style="white-space:nowrap">
+        <button class="btn-icon" style="background:#334155" data-action="edit" data-id="${r.id}">✏️</button>
+        <button class="btn-icon" style="background:#7f1d1d" data-action="delete" data-id="${r.id}">🗑️</button>
+      </td>
+    </tr>`).join("");
+
+  const partsForCat = PARTS_BY_CATEGORY[state.form.category] || [];
+  const partOptions = partsForCat.map(p=>`<option value="${esc(p)}"${state.form.part===p?" selected":""}>${esc(p)}</option>`).join("");
+
+  const formModal = state.showForm ? `
+    <div class="modal-overlay" id="form-overlay">
+      <div class="modal-box" style="border:1px solid ${car.color}44">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:18px">
+          <span style="font-size:20px">${car.emoji}</span>
+          <span style="font-size:13px;font-weight:700;color:${car.color}">${car.name} ${car.year}</span>
+        </div>
+        <h2 style="margin-bottom:18px;font-size:18px;font-weight:800;color:#f1f5f9">${state.editId?"✏️ 編輯紀錄":"＋ 新增維修紀錄"}</h2>
+        <div class="form-grid">
+          <div class="form-field">
+            <label>日期 *</label>
+            <input type="date" id="f-date" value="${state.form.date}">
+          </div>
+          <div class="form-field">
+            <label>里程 (KM)</label>
+            <input type="number" id="f-mileage" placeholder="e.g. 47231" value="${state.form.mileage}">
+          </div>
+          <div class="form-field">
+            <label>分類</label>
+            <select id="f-category">
+              ${CATEGORIES.map(c=>`<option${state.form.category===c?" selected":""}>${c}</option>`).join("")}
+            </select>
+          </div>
+          <div class="form-field">
+            <label>狀態</label>
+            <select id="f-status">
+              ${STATUS_OPTIONS.map(s=>`<option value="${s.value}"${state.form.status===s.value?" selected":""}>${s.label}</option>`).join("")}
+            </select>
+          </div>
+          <div class="form-field span2">
+            <label>零件 / 項目 *</label>
+            <select id="f-part">
+              <option value="">— 選擇項目 —</option>
+              ${partOptions}
+              <option value="__custom__"${state.form.part==="__custom__"?" selected":""}>＋ 自訂項目…</option>
+            </select>
+            ${state.form.part==="__custom__"?`<input type="text" id="f-custom" placeholder="輸入自訂零件名稱" value="${esc(state.form.customPart)}" style="margin-top:8px;width:100%;padding:9px 12px">`:""}
+          </div>
+          <div class="form-field">
+            <label>廠商 / 車廠</label>
+            <input type="text" id="f-workshop" placeholder="e.g. 裕唐太平廠" value="${esc(state.form.workshop)}">
+          </div>
+          <div class="form-field">
+            <label>費用 (NT$)</label>
+            <input type="number" id="f-cost" placeholder="e.g. 1200" value="${state.form.cost}">
+          </div>
+          <div class="form-field span2">
+            <label>備註</label>
+            <textarea id="f-note" rows="3" placeholder="技師說明、注意事項…">${esc(state.form.note)}</textarea>
+          </div>
+        </div>
+        <div style="display:flex;gap:10px;margin-top:20px;justify-content:flex-end">
+          <button class="btn-secondary" data-action="close-form">取消</button>
+          <button class="btn-primary" data-action="submit-form"
+            style="background:linear-gradient(135deg,${car.color},${car.color}bb);box-shadow:0 4px 12px ${car.color}44">
+            ${state.editId?"儲存修改":"新增"}
+          </button>
+        </div>
+      </div>
+    </div>` : "";
+
+  const deleteModal = state.deleteId ? `
+    <div class="modal-overlay" id="delete-overlay">
+      <div class="modal-box" style="max-width:360px;text-align:center;border:1px solid #7f1d1d">
+        <div style="font-size:36px;margin-bottom:12px">🗑️</div>
+        <div style="font-size:16px;font-weight:700;margin-bottom:8px">確認刪除？</div>
+        <div style="color:#94a3b8;font-size:14px;margin-bottom:24px">這筆紀錄將無法復原</div>
+        <div style="display:flex;gap:10px;justify-content:center">
+          <button class="btn-secondary" data-action="cancel-delete">取消</button>
+          <button class="btn-primary" data-action="confirm-delete" style="background:#dc2626">確認刪除</button>
+        </div>
+      </div>
+    </div>` : "";
+
+  return `
+    <div class="header">
+      <div class="header-inner">
+        <div class="header-top">
+          <div class="header-title">
+            <span style="font-size:26px">🔧</span>
+            <h1>愛車維修記錄</h1>
+          </div>
+          <div class="header-btns">
+            <button class="btn-secondary" data-action="add-record"
+              style="background:linear-gradient(135deg,${car.color},${car.color}cc);color:#fff;border:none;border-radius:10px;padding:9px 18px;font-size:14px;font-weight:700;box-shadow:0 4px 14px ${car.color}55">
+              ＋ 新增紀錄
+            </button>
+          </div>
+        </div>
+        <div class="tabs">${tabs}</div>
+      </div>
+    </div>
+
+    <div class="content">
+      <div class="filter-bar">
+        <input type="text" id="search-input" placeholder="🔍 搜尋零件、備註、廠商…" value="${esc(state.search)}" style="flex:1 1 180px;padding:8px 12px">
+        <select id="filter-cat" style="padding:7px 10px">
+          <option value="全部"${state.filterCat==="全部"?" selected":""}>全部分類</option>
+          ${CATEGORIES.map(c=>`<option${state.filterCat===c?" selected":""}>${c}</option>`).join("")}
+        </select>
+        <select id="filter-status" style="padding:7px 10px">
+          <option value="全部"${state.filterStatus==="全部"?" selected":""}>全部狀態</option>
+          ${STATUS_OPTIONS.map(s=>`<option value="${s.value}"${state.filterStatus===s.value?" selected":""}>${s.label}</option>`).join("")}
+        </select>
+        <span class="filter-count">共 ${filtered.length} 筆</span>
+      </div>
+
+      ${filtered.length===0 ? `
+        <div class="empty">
+          <div class="emoji">${car.emoji}</div>
+          <div style="font-size:16px">找不到符合的紀錄</div>
+        </div>` : `
+        <div class="table-wrap">
+          <table>
+            <thead><tr>
+              ${[["date","日期"],["mileage","里程(KM)"],["part","零件 / 項目"],["category","分類"],["status","狀態"],["workshop","廠商"],["cost","費用(NT$)"],["","備註"],["",""]].map(([f,l])=>`
+              <th ${f?`data-action="sort" data-field="${f}"`:""}>${l}${f?" "+arrow(f):""}</th>`).join("")}
+            </tr></thead>
+            <tbody>${tableRows}</tbody>
+          </table>
+        </div>`}
+    </div>
+
+    ${formModal}
+    ${deleteModal}
+  `;
+}
+
+function esc(s) {
+  return String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+}
+
+// ── Events（全部只綁一次，用事件委派）─────────────────────
+function initEvents() {
+  const app = document.getElementById("app");
+
+  // ── Click 委派（按鈕類）──
+  app.addEventListener("click", e => {
+    const el = e.target.closest("[data-action]");
+    if (!el) return;
+    const action = el.dataset.action;
+
+    if (action==="tab") {
+      state.activeCar = el.dataset.car;
+      state.filterCat="全部"; state.filterStatus="全部"; state.search="";
+      render();
+    }
+    else if (action==="add-record") {
+      state.form = makeDefaultForm(); state.editId=null; state.showForm=true; render();
+    }
+    else if (action==="edit") {
+      const r = (state.data[state.activeCar]||[]).find(x=>x.id===el.dataset.id);
+      if (!r) return;
+      const allParts = Object.values(PARTS_BY_CATEGORY).flat();
+      const isCustom = !allParts.includes(r.part);
+      state.form = {date:r.date||"",mileage:r.mileage||"",part:isCustom?"__custom__":r.part,
+        customPart:isCustom?r.part:"",category:r.category||"其他",status:r.status,
+        workshop:r.workshop||"",cost:r.cost||"",note:r.note||""};
+      state.editId=r.id; state.showForm=true; render();
+    }
+    else if (action==="delete") { state.deleteId=el.dataset.id; render(); }
+    else if (action==="cancel-delete") { state.deleteId=null; render(); }
+    else if (action==="confirm-delete") {
+      state.data[state.activeCar] = (state.data[state.activeCar]||[]).filter(r=>r.id!==state.deleteId);
+      saveData(state.data); state.deleteId=null; render();
+    }
+    else if (action==="close-form") { state.showForm=false; state.editId=null; render(); }
+    else if (action==="submit-form") {
+      const partName = state.form.part==="__custom__" ? state.form.customPart.trim() : state.form.part;
+      if (!state.form.date || !partName) { alert("請填寫日期和零件項目"); return; }
+      const entry = {id:state.editId||Date.now().toString(), carId:state.activeCar,
+        part:partName, category:state.form.category, status:state.form.status,
+        date:state.form.date, mileage:state.form.mileage, workshop:state.form.workshop,
+        cost:state.form.cost, note:state.form.note};
+      const list = state.data[state.activeCar]||[];
+      state.data[state.activeCar] = state.editId ? list.map(r=>r.id===state.editId?entry:r) : [entry,...list];
+      saveData(state.data); state.showForm=false; state.editId=null; render();
+    }
+    else if (action==="sort") {
+      const f = el.dataset.field;
+      if (state.sortField===f) state.sortDir = state.sortDir==="asc"?"desc":"asc";
+      else { state.sortField=f; state.sortDir="desc"; }
+      render();
+    }
+    // 點 modal 背景關閉
+    if (el.id==="form-overlay")   { state.showForm=false; state.editId=null; render(); }
+    if (el.id==="delete-overlay") { state.deleteId=null; render(); }
+  });
+
+  // ── Input/Change 委派（表單欄位）──
+  app.addEventListener("input", e => {
+    const id = e.target.id;
+    if (id==="search-input")  { state.search=e.target.value; render(); }
+    else if (id==="f-mileage")  state.form.mileage  = e.target.value;
+    else if (id==="f-custom")   state.form.customPart = e.target.value;
+    else if (id==="f-workshop") state.form.workshop = e.target.value;
+    else if (id==="f-cost")     state.form.cost     = e.target.value;
+    else if (id==="f-note")     state.form.note     = e.target.value;
+    else if (id==="f-date")     state.form.date     = e.target.value;
+  });
+
+  app.addEventListener("change", e => {
+    const id = e.target.id;
+    if      (id==="filter-cat")    { state.filterCat=e.target.value; render(); }
+    else if (id==="filter-status") { state.filterStatus=e.target.value; render(); }
+    else if (id==="f-date")        { state.form.date=e.target.value; }
+    else if (id==="f-status")      { state.form.status=e.target.value; }
+    else if (id==="f-category")    { state.form.category=e.target.value; state.form.part=""; state.form.customPart=""; render(); }
+    else if (id==="f-part")        { state.form.part=e.target.value; state.form.customPart=""; render(); }
+  });
+}
+
+// 初始化：只執行一次
+render();
+initEvents();
+</script>
+</body>
+</html>
